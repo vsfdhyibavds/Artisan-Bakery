@@ -5,6 +5,7 @@ import { Edit, Save, X, ImagePlus, KeyRound, Shield } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { useAuthStore } from '../stores/authStore';
 import { useCartStore } from '../stores/cartStore';
+import AvatarCropModal from '../components/profile/AvatarCropModal';
 import toast from 'react-hot-toast';
 
 function PasswordChange({ onChange }: { onChange: () => void }) {
@@ -126,6 +127,7 @@ export default function Profile() {
   const [showPasswordChange, setShowPasswordChange] = useState(false);
   const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
   const [avatarUrl, setAvatarUrl] = useState(customer?.avatar_url || '');
+  const [pendingFile, setPendingFile] = useState<File | null>(null);
   const avatarInputRef = useRef<HTMLInputElement>(null);
   const { register, handleSubmit, formState: { errors }, reset } = useForm<ProfileFormData>({
     defaultValues: {
@@ -170,26 +172,32 @@ export default function Profile() {
       setIsEditing(false);
     }
   };
-  const handleAvatarChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleAvatarChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (!file || !user) return;
+    // Reset so picking the same file again still opens the cropper
+    e.target.value = '';
+    if (!file) return;
 
-    // Validate type and size (max 2 MB) before uploading
     if (!file.type.startsWith('image/')) {
       toast.error('Please choose an image file (PNG, JPG, etc.)');
       return;
     }
-    if (file.size > 2 * 1024 * 1024) {
-      toast.error('Image must be smaller than 2 MB');
+    if (file.size > 8 * 1024 * 1024) {
+      toast.error('Image must be smaller than 8 MB');
       return;
     }
 
+    setPendingFile(file);
+  };
+
+  const uploadCroppedAvatar = async (blob: Blob) => {
+    if (!user) return;
+    setPendingFile(null);
     setIsUploadingAvatar(true);
-    const fileExt = file.name.split('.').pop()?.toLowerCase() || 'jpg';
-    const fileName = `${user.id}/${Date.now()}.${fileExt}`;
+    const fileName = `${user.id}/${Date.now()}.jpg`;
     const { error: uploadError } = await supabase.storage
       .from('avatars')
-      .upload(fileName, file, { upsert: true, contentType: file.type });
+      .upload(fileName, blob, { upsert: true, contentType: 'image/jpeg' });
     if (uploadError) {
       toast.error('Failed to upload image: ' + uploadError.message);
       setIsUploadingAvatar(false);
@@ -277,7 +285,7 @@ export default function Profile() {
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-4">
                   <div className="relative">
-                    <div className="w-16 h-16 rounded-full object-cover border-4 border-primary-600 overflow-hidden bg-primary-100 dark:bg-gray-700 flex items-center justify-center">
+                    <div className={`w-16 h-16 rounded-full overflow-hidden border-4 border-primary-600 bg-primary-100 dark:bg-gray-700 flex items-center justify-center ${isUploadingAvatar ? 'animate-pulse' : ''}`}>
                       {avatarUrl ? (
                         <img src={avatarUrl} alt="Avatar" className="w-full h-full object-cover" />
                       ) : (
@@ -514,6 +522,14 @@ export default function Profile() {
           </div>
         </div>
       </section>
+
+      {pendingFile && (
+        <AvatarCropModal
+          file={pendingFile}
+          onCancel={() => setPendingFile(null)}
+          onConfirm={uploadCroppedAvatar}
+        />
+      )}
     </div>
   );
 }
