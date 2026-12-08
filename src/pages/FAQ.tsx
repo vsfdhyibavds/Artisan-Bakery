@@ -108,14 +108,10 @@ const categories = ['All', 'Orders & Delivery', 'Products & Ingredients', 'Custo
 export default function FAQ() {
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
-  const [openItems, setOpenItems] = useState<string[]>([]);
+  const [openId, setOpenId] = useState<string | null>(null);
 
   const toggleItem = (id: string) => {
-    setOpenItems(prev =>
-      prev.includes(id)
-        ? prev.filter(item => item !== id)
-        : [...prev, id]
-    );
+    setOpenId(prev => (prev === id ? null : id));
   };
 
   const filteredFAQs = faqData.filter(faq => {
@@ -201,7 +197,7 @@ export default function FAQ() {
           {filteredFAQs.length > 0 ? (
             <div className="space-y-4">
               {filteredFAQs.map((faq, index) => {
-                const isOpen = openItems.includes(faq.id);
+                const isOpen = openId === faq.id;
                 const CategoryIcon = getCategoryIcon(faq.category);
 
                 return (
