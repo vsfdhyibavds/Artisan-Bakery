@@ -25,6 +25,16 @@ function PasswordChange({ onChange }: { onChange: () => void }) {
 
     setIsUpdating(true);
     try {
+      // Re-authenticate to verify the current password before changing it
+      const { error: signInError } = await supabase.auth.signInWithPassword({
+        email: user.email,
+        password: data.oldPassword
+      });
+      if (signInError) {
+        toast.error('Current password is incorrect');
+        return;
+      }
+
       const { error } = await supabase.auth.updateUser({ password: data.newPassword });
       if (error) {
         toast.error(error.message || 'Failed to change password');

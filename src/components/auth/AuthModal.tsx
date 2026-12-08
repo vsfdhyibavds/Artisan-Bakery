@@ -3,6 +3,8 @@ import { motion } from 'framer-motion';
 import { Eye, EyeOff, Mail, Lock, User, Phone, MapPin } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { useAuthStore } from '../../stores/authStore';
+import { auth } from '../../lib/supabase';
+import toast from 'react-hot-toast';
 
 interface SignInForm {
   email: string;
@@ -26,13 +28,28 @@ interface AuthModalProps {
 }
 
 export default function AuthModal({ initialMode = 'signin' }: AuthModalProps) {
-  const [mode, setMode] = useState<'signin' | 'signup'>(initialMode);
+  const [mode, setMode] = useState<'signin' | 'signup' | 'forgot'>(initialMode);
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const { signIn, signUp } = useAuthStore();
 
   const signInForm = useForm<SignInForm>();
   const signUpForm = useForm<SignUpForm>();
+  const forgotForm = useForm<{ email: string }>();
+
+  const onForgot = async ({ email }: { email: string }) => {
+    setLoading(true);
+    const { error } = await auth.requestPasswordReset(email);
+    setLoading(false);
+
+    if (error) {
+      toast.error(error.message || 'Failed to send reset email');
+      return;
+    }
+    toast.success('Password reset email sent — check your inbox');
+    forgotForm.reset();
+    setMode('signin');
+  };
 
   const onSignIn = async (data: SignInForm) => {
     setLoading(true);
@@ -92,7 +109,55 @@ export default function AuthModal({ initialMode = 'signin' }: AuthModalProps) {
         </button>
       </div>
 
-      {mode === 'signin' ? (
+      {mode === 'forgot' ? (
+        <motion.form
+          key="forgot"
+          initial={{ opacity: 0, x: -20 }}
+          animate={{ opacity: 1, x: 0 }}
+          onSubmit={forgotForm.handleSubmit(onForgot)}
+          className="space-y-4"
+        >
+          <div>
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+              Email Address
+            </label>
+            <div className="relative">
+              <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
+              <input
+                {...forgotForm.register('email', {
+                  required: 'Email is required',
+                  pattern: {
+                    value: /^\S+@\S+$/i,
+                    message: 'Invalid email address'
+                  }
+                })}
+                type="email"
+                placeholder="your@email.com"
+                className="w-full pl-10 pr-4 py-3 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500"
+              />
+            </div>
+            {forgotForm.formState.errors.email && (
+              <p className="text-red-500 text-sm mt-1">{forgotForm.formState.errors.email.message}</p>
+            )}
+          </div>
+
+          <button
+            type="submit"
+            disabled={loading}
+            className="w-full bg-primary-600 hover:bg-primary-700 disabled:bg-gray-400 text-white py-3 rounded-lg font-semibold transition-colors"
+          >
+            {loading ? 'Sending...' : 'Send Reset Email'}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setMode('signin')}
+            className="w-full text-sm text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white transition-colors"
+          >
+            Back to Sign In
+          </button>
+        </motion.form>
+      ) : mode === 'signin' ? (
         <motion.form
           key="signin"
           initial={{ opacity: 0, x: -20 }}
@@ -147,6 +212,16 @@ export default function AuthModal({ initialMode = 'signin' }: AuthModalProps) {
             {signInForm.formState.errors.password && (
               <p className="text-red-500 text-sm mt-1">{signInForm.formState.errors.password.message}</p>
             )}
+          </div>
+
+          <div className="text-right">
+            <button
+              type="button"
+              onClick={() => setMode('forgot')}
+              className="text-sm text-primary-600 hover:text-primary-700 dark:text-primary-400 dark:hover:text-primary-300 transition-colors"
+            >
+              Forgot password?
+            </button>
           </div>
 
           <button

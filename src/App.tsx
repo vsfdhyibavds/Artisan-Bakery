@@ -7,6 +7,7 @@ import { LoadingProvider } from './contexts/LoadingContext';
 import Header from './components/common/Header';
 import Footer from './components/common/Footer';
 import AuthModal from './components/auth/AuthModal';
+import ResetPassword from './components/auth/ResetPassword';
 import Home from './pages/Home';
 import Menu from './pages/Menu';
 import About from './pages/About';
@@ -99,6 +100,8 @@ function App() {
                   <Route path="/shipping" element={<Shipping />} />
                   {/* Admin Dashboard - requires authentication */}
                   <Route path="/admin" element={<AdminDashboard />} />
+                  {/* Password reset link target from the forgot-password email */}
+                  <Route path="/reset-password" element={<ResetPassword />} />
                 </Routes>
               </Suspense>
             </main>

@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { User } from '@supabase/supabase-js';
-import { auth, db } from '../lib/supabase';
+import { auth, db, supabase } from '../lib/supabase';
 import toast from 'react-hot-toast';
 
 interface Customer {
@@ -139,10 +139,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       const { user } = await auth.getCurrentUser();
 
       if (user) {
-        // Try to get customer data, but don't fail if it doesn't exist
+        // Missing profile returns data: null with no error (maybeSingle)
         const { data: customer, error } = await db.getCustomer(user.id);
 
-        // If no customer profile exists, create a basic one from user data
         if (!customer && !error) {
           const userData = user.user_metadata || {};
           const basicCustomer = {
@@ -156,7 +155,6 @@ export const useAuthStore = create<AuthState>((set, get) => ({
             zip_code: userData.zipCode || null,
           };
 
-          // Try to create customer profile
           const { data: newCustomer } = await db.createCustomer(basicCustomer);
 
           set({
@@ -189,7 +187,6 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       }
     } catch (error) {
       console.error('Auth initialization error:', error);
-      // In case of error, still try to show something useful
       set({
         user: null,
         customer: null,
@@ -198,3 +195,13 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     }
   },
 }));
+
+// Keep the store in sync with session changes made outside this tab
+// (sign-out elsewhere, token expiry, password recovery links).
+if (typeof window !== 'undefined') {
+  supabase.auth.onAuthStateChange((event, session) => {
+    if (event === 'SIGNED_OUT' || (event === 'TOKEN_REFRESHED' && !session)) {
+      useAuthStore.setState({ user: null, customer: null, loading: false });
+    }
+  });
+}

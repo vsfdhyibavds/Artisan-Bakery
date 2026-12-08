@@ -76,6 +76,17 @@ export const auth = {
       console.error('Get user error:', err);
       return { user: null, error: { message: 'Authentication service unavailable' } };
     }
+  },
+
+  requestPasswordReset: async (email: string) => {
+    try {
+      return await supabase.auth.resetPasswordForEmail(email, {
+        redirectTo: `${window.location.origin}/reset-password`
+      });
+    } catch (err) {
+      console.error('Password reset request error:', err);
+      return { error: { message: 'Authentication service unavailable' } };
+    }
   }
 };
 
@@ -213,7 +224,7 @@ export const db = {
         .from('customers')
         .select('*')
         .eq('id', userId)
-        .single();
+        .maybeSingle();
       return { data, error };
     } catch (err) {
       return { data: null, error: { message: 'Database service unavailable' } };
