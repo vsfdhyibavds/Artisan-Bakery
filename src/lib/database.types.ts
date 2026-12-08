@@ -67,6 +67,7 @@ export interface Database {
           city: string | null
           zip_code: string | null
           is_admin: boolean
+          avatar_url: string | null
           created_at: string
           updated_at: string
         }
@@ -80,6 +81,7 @@ export interface Database {
           city?: string | null
           zip_code?: string | null
           is_admin?: boolean
+          avatar_url?: string | null
           created_at?: string
           updated_at?: string
         }
@@ -93,6 +95,7 @@ export interface Database {
           city?: string | null
           zip_code?: string | null
           is_admin?: boolean
+          avatar_url?: string | null
           created_at?: string
           updated_at?: string
         }

@@ -124,8 +124,8 @@ export default function Profile() {
   const { user, customer, updateProfile } = useAuthStore();
   const [isEditing, setIsEditing] = useState(false);
   const [showPasswordChange, setShowPasswordChange] = useState(false);
-  // Use avatarUrl from customer if available, else fallback
-  const [avatarUrl, setAvatarUrl] = useState((customer && 'avatar_url' in customer ? (customer as any).avatar_url : '') || '');
+  const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
+  const [avatarUrl, setAvatarUrl] = useState(customer?.avatar_url || '');
   const avatarInputRef = useRef<HTMLInputElement>(null);
   const { register, handleSubmit, formState: { errors }, reset } = useForm<ProfileFormData>({
     defaultValues: {
@@ -173,25 +173,47 @@ export default function Profile() {
   const handleAvatarChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file || !user) return;
-    // Upload to Supabase Storage
-    const fileExt = file.name.split('.').pop();
-    const fileName = `${user.id}.${Date.now()}.${fileExt}`;
-    const { error } = await supabase.storage
-      .from('avatars')
-      .upload(fileName, file, { upsert: true });
-    if (error) {
-      alert('Failed to upload image: ' + error.message);
+
+    // Validate type and size (max 2 MB) before uploading
+    if (!file.type.startsWith('image/')) {
+      toast.error('Please choose an image file (PNG, JPG, etc.)');
       return;
     }
-    // Get public URL
+    if (file.size > 2 * 1024 * 1024) {
+      toast.error('Image must be smaller than 2 MB');
+      return;
+    }
+
+    setIsUploadingAvatar(true);
+    const fileExt = file.name.split('.').pop()?.toLowerCase() || 'jpg';
+    const fileName = `${user.id}/${Date.now()}.${fileExt}`;
+    const { error: uploadError } = await supabase.storage
+      .from('avatars')
+      .upload(fileName, file, { upsert: true, contentType: file.type });
+    if (uploadError) {
+      toast.error('Failed to upload image: ' + uploadError.message);
+      setIsUploadingAvatar(false);
+      return;
+    }
     const { data: urlData } = supabase.storage
       .from('avatars')
       .getPublicUrl(fileName);
-    if (urlData?.publicUrl) {
-      setAvatarUrl(urlData.publicUrl);
-      // Optionally update profile immediately
-      await updateProfile({ avatar_url: urlData.publicUrl });
+    const publicUrl = urlData?.publicUrl;
+    if (!publicUrl) {
+      toast.error('Uploaded image, but could not get its address');
+      setIsUploadingAvatar(false);
+      return;
     }
+    // Persist to the customer profile so it survives reloads
+    const saved = await updateProfile({ avatar_url: publicUrl });
+    if (!saved) {
+      toast.error('Image uploaded but could not be saved to your profile');
+      setIsUploadingAvatar(false);
+      return;
+    }
+    setAvatarUrl(publicUrl);
+    toast.success('Profile picture updated');
+    setIsUploadingAvatar(false);
   };
 
   const handleCancel = () => {
@@ -255,16 +277,24 @@ export default function Profile() {
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-4">
                   <div className="relative">
-                    <img src={avatarUrl || '/default-avatar.png'} alt="Avatar" className="w-16 h-16 rounded-full object-cover border-4 border-primary-600" />
-                    {isEditing && (
-                      <button
-                        type="button"
-                        className="absolute bottom-0 right-0 bg-primary-600 p-2 rounded-full text-white"
-                        onClick={() => avatarInputRef.current?.click()}
-                      >
-                        <ImagePlus className="w-4 h-4" />
-                      </button>
-                    )}
+                    <div className="w-16 h-16 rounded-full object-cover border-4 border-primary-600 overflow-hidden bg-primary-100 dark:bg-gray-700 flex items-center justify-center">
+                      {avatarUrl ? (
+                        <img src={avatarUrl} alt="Avatar" className="w-full h-full object-cover" />
+                      ) : (
+                        <span className="text-xl font-semibold text-primary-700 dark:text-primary-300">
+                          {(customer?.first_name?.[0] || user.email?.[0] || '?').toUpperCase()}
+                        </span>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      aria-label="Change profile picture"
+                      disabled={isUploadingAvatar}
+                      className="absolute bottom-0 right-0 bg-primary-600 hover:bg-primary-700 disabled:bg-gray-400 p-2 rounded-full text-white transition-colors"
+                      onClick={() => avatarInputRef.current?.click()}
+                    >
+                      <ImagePlus className="w-4 h-4" />
+                    </button>
                     <input
                       type="file"
                       accept="image/*"
