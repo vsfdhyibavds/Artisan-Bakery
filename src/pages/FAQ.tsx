@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ChevronDown, Search, HelpCircle, Clock, ShoppingCart, Calendar } from 'lucide-react';
+import { ChevronDown, Search, HelpCircle, Clock, ShoppingCart, Calendar, Mail, Phone, MessageCircle } from 'lucide-react';
 
 interface FAQItem {
   id: string;
@@ -278,39 +278,50 @@ export default function FAQ() {
         </div>
       </section>
 
-      {/* Still Have Questions */}
+      {/* Still Have Questions — support contact card */}
       <section className="py-16 bg-primary-600 text-white">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-          <motion.h2
-            initial={{ opacity: 0, y: 20 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            className="text-3xl font-display font-bold mb-4"
-          >
-            Still Have Questions?
-          </motion.h2>
-          <motion.p
-            initial={{ opacity: 0, y: 20 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            transition={{ delay: 0.1 }}
-            className="text-xl text-primary-100 mb-8 max-w-2xl mx-auto"
-          >
-            Can't find what you're looking for? Our friendly team is here to help!
-          </motion.p>
+        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
-            transition={{ delay: 0.2 }}
-            className="flex flex-col sm:flex-row gap-4 justify-center"
+            className="bg-white/10 backdrop-blur rounded-2xl p-8 sm:p-10 text-center border border-white/20"
           >
-            <button className="bg-white text-primary-600 hover:bg-gray-100 px-8 py-4 rounded-lg font-semibold text-lg transition-colors">
-              Contact Us
-            </button>
-            <button className="border-2 border-white text-white hover:bg-white hover:text-primary-600 px-8 py-4 rounded-lg font-semibold text-lg transition-colors">
-              Call (555) 123-BAKE
-            </button>
+            <div className="w-14 h-14 bg-white rounded-full flex items-center justify-center mx-auto mb-5">
+              <HelpCircle className="w-7 h-7 text-primary-600" />
+            </div>
+            <h2 className="text-3xl font-display font-bold mb-3">Still Have Questions?</h2>
+            <p className="text-primary-100 mb-8 max-w-xl mx-auto">
+              Can't find what you're looking for? Our friendly team is here to help — reach us on WhatsApp, by email, or give us a call.
+            </p>
+            <div className="flex flex-col sm:flex-row gap-3 justify-center">
+              <a
+                href="https://wa.me/254787943878?text=Hi!%20I%20have%20a%20question%20about%20the%20bakery."
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center justify-center gap-2 bg-[#25D366] hover:bg-[#1fb855] text-white px-6 py-3.5 rounded-lg font-semibold transition-colors"
+              >
+                <MessageCircle className="w-5 h-5" />
+                Chat on WhatsApp
+              </a>
+              <a
+                href="mailto:hello@artisanbakery.com?subject=Question%20for%20the%20bakery"
+                className="flex items-center justify-center gap-2 bg-white text-primary-600 hover:bg-gray-100 px-6 py-3.5 rounded-lg font-semibold transition-colors"
+              >
+                <Mail className="w-5 h-5" />
+                Email Us
+              </a>
+              <a
+                href="tel:+254787943878"
+                className="flex items-center justify-center gap-2 border-2 border-white text-white hover:bg-white hover:text-primary-600 px-6 py-3.5 rounded-lg font-semibold transition-colors"
+              >
+                <Phone className="w-5 h-5" />
+                Call (555) 123-BAKE
+              </a>
+            </div>
+            <p className="text-primary-200 text-sm mt-6">
+              We usually reply within a few hours during opening times.
+            </p>
           </motion.div>
         </div>
       </section>
