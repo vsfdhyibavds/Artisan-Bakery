@@ -14,25 +14,25 @@ const team = [
 	{
 		name: 'Marie Dubois',
 		role: 'Head Baker & Founder',
-		image: 'https://images.pexels.com/photos/1239291/pexels-photo-1239291.jpeg?auto=compress&cs=tinysrgb&w=400',
+		image: 'https://images.pexels.com/photos/7966421/pexels-photo-7966421.jpeg?auto=compress&cs=tinysrgb&w=600',
 		bio: 'With over 30 years of experience, Marie brings authentic French baking techniques to every creation.',
 	},
 	{
 		name: 'James Wilson',
 		role: 'Pastry Chef',
-		image: 'https://images.pexels.com/photos/1043471/pexels-photo-1043471.jpeg?auto=compress&cs=tinysrgb&w=400',
+		image: 'https://images.pexels.com/photos/16239806/pexels-photo-16239806.jpeg?auto=compress&cs=tinysrgb&w=600',
 		bio: 'James specializes in delicate pastries and has trained in the finest patisseries of Paris.',
 	},
 	{
 		name: 'Sofia Rodriguez',
 		role: 'Cake Designer',
-		image: 'https://images.pexels.com/photos/774909/pexels-photo-774909.jpeg?auto=compress&cs=tinysrgb&w=400',
+		image: 'https://images.pexels.com/photos/7552738/pexels-photo-7552738.jpeg?auto=compress&cs=tinysrgb&w=600',
 		bio: 'Sofia creates stunning custom cakes that are as beautiful as they are delicious.',
 	},
 	{
 		name: 'David Chen',
 		role: 'Bread Specialist',
-		image: 'https://images.pexels.com/photos/1222271/pexels-photo-1222271.jpeg?auto=compress&cs=tinysrgb&w=400',
+		image: 'https://images.pexels.com/photos/8743927/pexels-photo-8743927.jpeg?auto=compress&cs=tinysrgb&w=600',
 		bio: 'David is our sourdough expert, maintaining our century-old starter with dedication.',
 	},
 ];
