@@ -267,7 +267,7 @@ export default function Returns() {
 						<div>
 							<Phone className="w-8 h-8 mx-auto mb-2" />
 							<h3 className="font-semibold mb-1">Call Us</h3>
-							<p className="text-primary-200">(555) 123-BAKE</p>
+							<p className="text-primary-200">(+254) 787 943 878</p>
 						</div>
 						<div>
 							<Clock className="w-8 h-8 mx-auto mb-2" />

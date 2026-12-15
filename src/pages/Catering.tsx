@@ -303,7 +303,7 @@ export default function Catering() {
               Request Quote
             </button>
             <button className="border-2 border-white text-white hover:bg-white hover:text-primary-600 px-8 py-4 rounded-lg font-semibold text-lg transition-colors">
-              Call (555) 123-CAKE
+              Call (+254) 787 943 878
             </button>
           </motion.div>
         </div>

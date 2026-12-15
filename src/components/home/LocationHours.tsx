@@ -54,7 +54,7 @@ export default function LocationHours() {
                 </div>
                 <div>
                   <h3 className="font-semibold text-gray-900 dark:text-white mb-1">Phone</h3>
-                  <p className="text-gray-600 dark:text-gray-300">(555) 123-BAKE</p>
+                  <p className="text-gray-600 dark:text-gray-300">(+254) 787 943 878</p>
                 </div>
               </div>
 
