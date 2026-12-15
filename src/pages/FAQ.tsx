@@ -316,7 +316,7 @@ export default function FAQ() {
                 className="flex items-center justify-center gap-2 border-2 border-white text-white hover:bg-white hover:text-primary-600 px-6 py-3.5 rounded-lg font-semibold transition-colors"
               >
                 <Phone className="w-5 h-5" />
-                Call (555) 123-BAKE
+                Call +254 787 943 878
               </a>
             </div>
             <p className="text-primary-200 text-sm mt-6">
