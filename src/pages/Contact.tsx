@@ -36,9 +36,9 @@ const contactInfo = [
     icon: Phone,
     title: 'Call Us',
     details: [
-      'Main: (+254) 7879438878-BAKE',
-      'Catering: (+254) 7879438878-CAKE',
-      'Events: (+254) 7879438878-EVENT'
+      'Main: (+254) 787 943 878',
+      'Catering: (+254) 787 943 878',
+      'Events: (+254) 787 943 878'
     ]
   },
   {
