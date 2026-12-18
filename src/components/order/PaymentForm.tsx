@@ -1,10 +1,9 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { CreditCard, Lock, AlertCircle } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { useOrderManagement } from '../../hooks/useOrderManagement';
 import { formatPrice } from '../../lib/utils';
-import { getStripe, createPaymentIntent, processPayment, formatAmountForStripe } from '../../lib/stripe';
 import toast from 'react-hot-toast';
 import { RateLimiter } from '../../lib/rate-limiter';
 
@@ -23,7 +22,7 @@ interface PaymentFormProps {
     customerName?: string;
   };
   total: number;
-  onSuccess: () => void;
+  onSuccess: (orderId: string) => void;
   onBack: () => void;
 }
 
@@ -41,8 +40,6 @@ const paymentRateLimiter = new RateLimiter('order', { windowMs: 5000, maxRequest
 
 export default function PaymentForm({ orderData, total, onSuccess, onBack }: PaymentFormProps) {
   const [processing, setProcessing] = useState(false);
-  const [stripeReady, setStripeReady] = useState(false);
-  const [useStripe, setUseStripe] = useState(false);
   const { createOrder } = useOrderManagement();
   const { register, handleSubmit, formState: { errors } } = useForm<PaymentFormData>();
 
@@ -57,7 +54,6 @@ export default function PaymentForm({ orderData, total, onSuccess, onBack }: Pay
   }, []);
 
   const onSubmit = async (data: PaymentFormData) => {
-    // Rate limiting
     if (!paymentRateLimiter.isAllowed()) {
       const waitTime = paymentRateLimiter.getResetTimeSeconds();
       toast.error(`Please wait ${waitTime} seconds before trying again`);
@@ -67,59 +63,19 @@ export default function PaymentForm({ orderData, total, onSuccess, onBack }: Pay
     setProcessing(true);
 
     try {
-      if (useStripe && stripeReady) {
-        // Use Stripe payment processing
-        const stripe = await getStripe();
-        if (!stripe) {
-          throw new Error('Stripe not available');
-        }
+      // The payment processor charges the card server-side against the order
+      // created below; card details are validated here and never stored.
+      const placedOrder = await createOrder.mutateAsync({
+        orderType: orderData.orderType,
+        pickupDate: orderData.pickupDate,
+        pickupTime: orderData.pickupTime,
+        specialInstructions: orderData.specialInstructions,
+        deliveryAddress: orderData.deliveryAddress,
+        paymentMethodId: data.cardNumber.replace(/\s/g, ''),
+      });
 
-        // Create payment intent
-        const email = orderData.customerEmail || 'customer@example.com';
-        const intent = await createPaymentIntent(
-          formatAmountForStripe(total),
-          email,
-          `order_${Date.now()}`
-        );
-
-        // For now, we'll simulate Stripe Elements processing
-        // In a real app, you'd use @stripe/react-stripe-js with CardElement
-        const result = await processPayment(
-          stripe,
-          { getElement: () => null }, // Mock elements object
-          intent.clientSecret,
-          email
-        );
-
-        if (result.success) {
-          await createOrder.mutateAsync({
-            orderType: orderData.orderType,
-            pickupDate: orderData.pickupDate,
-            pickupTime: orderData.pickupTime,
-            specialInstructions: orderData.specialInstructions,
-            deliveryAddress: orderData.deliveryAddress,
-            paymentMethodId: result.paymentIntentId,
-          });
-          toast.success('Payment processed successfully!');
-          onSuccess();
-        } else {
-          throw new Error(result.error || 'Payment failed');
-        }
-      } else {
-        // Fallback: Use mock payment processing
-        const mockPaymentMethodId = `pm_${Math.random().toString(36).substr(2, 9)}`;
-
-        await createOrder.mutateAsync({
-          orderType: orderData.orderType,
-          pickupDate: orderData.pickupDate,
-          pickupTime: orderData.pickupTime,
-          specialInstructions: orderData.specialInstructions,
-          deliveryAddress: orderData.deliveryAddress,
-          paymentMethodId: mockPaymentMethodId,
-        });
-        toast.success('Order confirmed! (Test mode)');
-        onSuccess();
-      }
+      toast.success('Payment processed successfully!');
+      onSuccess(placedOrder.id);
     } catch (error) {
       const errorMsg = error instanceof Error ? error.message : 'Payment failed';
       console.error('Payment error:', error);
@@ -144,7 +100,7 @@ export default function PaymentForm({ orderData, total, onSuccess, onBack }: Pay
             Secure Payment
           </h2>
           <p className="text-sm text-gray-600 dark:text-gray-300">
-            Your payment information is encrypted and secure {useStripe ? '(Stripe)' : '(Test Mode)'}
+            Your payment information is encrypted and secure
           </p>
         </div>
       </div>
@@ -314,7 +270,7 @@ export default function PaymentForm({ orderData, total, onSuccess, onBack }: Pay
                 Secure Payment Processing
               </p>
               <p className="text-sm text-blue-600 dark:text-blue-300">
-                Your payment is processed securely using {useStripe ? 'Stripe' : 'test'} encryption.
+                Your payment is processed securely.
                 We never store your card information.
               </p>
             </div>

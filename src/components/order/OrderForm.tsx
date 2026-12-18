@@ -2,14 +2,7 @@ import { motion } from 'framer-motion';
 import { useForm } from 'react-hook-form';
 import { MapPin, Truck } from 'lucide-react';
 
-interface OrderFormProps {
-  orderType: string;
-  setOrderType: (type: string) => void;
-  onNext: () => void;
-  onBack: () => void;
-}
-
-interface FormData {
+export interface OrderDetailsData {
   firstName: string;
   lastName: string;
   email: string;
@@ -22,6 +15,13 @@ interface FormData {
   specialInstructions?: string;
 }
 
+interface OrderFormProps {
+  orderType: string;
+  setOrderType: (type: string) => void;
+  onNext: (data: OrderDetailsData) => void;
+  onBack: () => void;
+}
+
 const timeSlots = [
   '8:00 AM', '8:30 AM', '9:00 AM', '9:30 AM', '10:00 AM', '10:30 AM',
   '11:00 AM', '11:30 AM', '12:00 PM', '12:30 PM', '1:00 PM', '1:30 PM',
@@ -32,9 +32,8 @@ const timeSlots = [
 export default function OrderForm({ orderType, setOrderType, onNext, onBack }: OrderFormProps) {
   const { register, handleSubmit, formState: { errors } } = useForm<FormData>();
 
-  const onSubmit = (data: FormData) => {
-    console.log('Order form data:', data);
-    onNext();
+  const onSubmit = (data: OrderDetailsData) => {
+    onNext(data);
   };
 
   const tomorrow = new Date();

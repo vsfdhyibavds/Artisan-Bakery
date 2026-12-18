@@ -375,5 +375,24 @@ export const db = {
     } catch (err) {
       return { data: null, error: { message: 'Database service unavailable' } };
     }
+  },
+
+  createContactMessage: async (messageData: {
+    message_type: string;
+    name: string;
+    email: string;
+    phone?: string;
+    subject?: string;
+    message: string;
+    extra?: Record<string, unknown>;
+  }) => {
+    try {
+      const { error } = await supabase
+        .from('contact_messages')
+        .insert(messageData);
+      return { error };
+    } catch (err) {
+      return { error: { message: 'Database service unavailable' } };
+    }
   }
 };

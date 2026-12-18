@@ -1,53 +1,78 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ShoppingCart, Plus, Minus, Calendar, Clock, CreditCard } from 'lucide-react';
+import { ShoppingCart, Plus, Minus, Calendar, Clock, CreditCard, CheckCircle2, Package } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import OrderForm from '../components/order/OrderForm';
+import OrderForm, { type OrderDetailsData } from '../components/order/OrderForm';
 import CakeBuilder from '../components/order/CakeBuilder';
+import PaymentForm from '../components/order/PaymentForm';
 import { formatPrice } from '../lib/utils';
-
-interface CartItem {
-  id: string;
-  name: string;
-  price: number;
-  quantity: number;
-  image: string;
-  customizations?: string[];
-}
+import { useCartStore } from '../stores/cartStore';
+import { useAuthStore } from '../stores/authStore';
+import { api } from '../lib/api';
+import toast from 'react-hot-toast';
 
 export default function Order() {
+  const navigate = useNavigate();
+  const { user } = useAuthStore();
+  const { items: cartItems, updateQuantity, removeItem } = useCartStore();
+
   const [orderType, setOrderType] = useState('pickup');
   const [currentStep, setCurrentStep] = useState(1);
   const [showCakeBuilder, setShowCakeBuilder] = useState(false);
-  const [cartItems, setCartItems] = useState<CartItem[]>([]);
-  const navigate = useNavigate();
+  const [orderDetails, setOrderDetails] = useState<OrderDetailsData | null>(null);
+  const [placedOrderId, setPlacedOrderId] = useState<string | null>(null);
+  const [deliveryFee, setDeliveryFee] = useState(0);
 
-  const updateQuantity = (id: string, newQuantity: number) => {
-    if (newQuantity === 0) {
-      setCartItems(items => items.filter(item => item.id !== id));
-    } else {
-      setCartItems(items =>
-        items.map(item =>
-          item.id === id ? { ...item, quantity: newQuantity } : item
-        )
-      );
-    }
-  };
-
-  const removeItem = (id: string) => {
-    setCartItems(items => items.filter(item => item.id !== id));
-  };
-
-  const subtotal = cartItems.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+  const subtotal = cartItems.reduce((sum, item) => sum + item.price * item.quantity, 0);
   const tax = subtotal * 0.08;
-  const deliveryFee = orderType === 'delivery' ? 779 : 0;
-  const total = subtotal + tax + deliveryFee;
+  const total = subtotal + tax + (orderType === 'delivery' ? deliveryFee : 0);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (orderType === 'delivery' && orderDetails?.address) {
+      api
+        .calculateDeliveryFee(
+          orderDetails.address,
+          orderDetails.city || '',
+          orderDetails.zipCode || '',
+          subtotal
+        )
+        .then((res) => {
+          if (!cancelled) setDeliveryFee(res.canDeliver ? res.deliveryFee : 0);
+        })
+        .catch(() => {
+          if (!cancelled) setDeliveryFee(0);
+        });
+    } else {
+      setDeliveryFee(0);
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [orderType, orderDetails?.address, orderDetails?.city, orderDetails?.zipCode, subtotal]);
+
+  const handleDetailsSubmitted = (data: OrderDetailsData) => {
+    if (!user) {
+      toast.error('Please sign in to complete your order — use the account icon in the menu');
+      return;
+    }
+    setOrderDetails(data);
+    setCurrentStep(3);
+  };
+
+  const handleOrderPlaced = (orderId: string) => {
+    setPlacedOrderId(orderId);
+    setCurrentStep(4);
+  };
 
   const steps = [
     { number: 1, title: 'Review Cart', description: 'Check your items' },
     { number: 2, title: 'Order Details', description: 'Pickup/delivery info' },
     { number: 3, title: 'Payment', description: 'Complete your order' },
   ];
+
+  const cartEmpty = cartItems.length === 0 && !placedOrderId;
+  const effectiveStep = cartEmpty ? 1 : currentStep;
 
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
@@ -70,12 +95,18 @@ export default function Order() {
                   <div className="flex items-center">
                     <div
                       className={`w-10 h-10 rounded-full flex items-center justify-center font-semibold ${
-                        currentStep >= step.number
-                          ? 'bg-accent-500 text-white'
-                          : 'bg-primary-600 text-primary-200'
+                        effectiveStep > step.number || placedOrderId
+                          ? 'bg-green-500 text-white'
+                          : effectiveStep >= step.number
+                            ? 'bg-accent-500 text-white'
+                            : 'bg-primary-600 text-primary-200'
                       }`}
                     >
-                      {step.number}
+                      {effectiveStep > step.number || placedOrderId ? (
+                        <CheckCircle2 className="w-5 h-5" />
+                      ) : (
+                        step.number
+                      )}
                     </div>
                     <div className="ml-3 hidden sm:block">
                       <div className="text-sm font-medium">{step.title}</div>
@@ -97,7 +128,56 @@ export default function Order() {
           {/* Main Content */}
           <div className="lg:col-span-2">
             <AnimatePresence mode="wait">
-              {currentStep === 1 && (
+              {placedOrderId ? (
+                <motion.div
+                  key="confirmation"
+                  initial={{ opacity: 0, scale: 0.95 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  className="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-8 text-center"
+                >
+                  <div className="w-20 h-20 bg-green-100 dark:bg-green-900 rounded-full flex items-center justify-center mx-auto mb-6">
+                    <CheckCircle2 className="w-10 h-10 text-green-600 dark:text-green-400" />
+                  </div>
+                  <h2 className="text-3xl font-semibold text-gray-900 dark:text-white mb-3">
+                    Order Confirmed!
+                  </h2>
+                  <p className="text-gray-600 dark:text-gray-300 mb-2">
+                    Thank you for your order. We've received it and started preparing.
+                  </p>
+                  <p className="text-sm text-gray-500 dark:text-gray-400 mb-8">
+                    Order number: <span className="font-mono font-semibold">{placedOrderId.slice(0, 8)}</span>
+                  </p>
+
+                  {orderDetails && (
+                    <div className="bg-gray-50 dark:bg-gray-700 rounded-lg p-6 mb-8 text-left space-y-3">
+                      <div className="flex items-center gap-3 text-gray-700 dark:text-gray-200">
+                        <Package className="w-5 h-5 text-primary-600 dark:text-primary-400" />
+                        <span className="capitalize">{orderType}</span>
+                      </div>
+                      <div className="flex items-center gap-3 text-gray-700 dark:text-gray-200">
+                        <Calendar className="w-5 h-5 text-primary-600 dark:text-primary-400" />
+                        <span>
+                          {orderType === 'pickup' ? 'Pickup' : 'Delivery'} on{' '}
+                          {orderDetails.pickupDate} at {orderDetails.pickupTime}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-3 text-gray-700 dark:text-gray-200">
+                        <CreditCard className="w-5 h-5 text-primary-600 dark:text-primary-400" />
+                        <span>Total charged: {formatPrice(total)}</span>
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="flex flex-col sm:flex-row gap-4 justify-center">
+                    <button onClick={() => navigate('/orders')} className="btn-primary">
+                      Track Your Order
+                    </button>
+                    <button onClick={() => navigate('/menu')} className="btn-outline">
+                      Continue Shopping
+                    </button>
+                  </div>
+                </motion.div>
+              ) : effectiveStep === 1 ? (
                 <motion.div
                   key="step1"
                   initial={{ opacity: 0, x: 20 }}
@@ -121,7 +201,7 @@ export default function Order() {
                     <div className="space-y-4">
                       {cartItems.map((item) => (
                         <div
-                          key={item.id}
+                          key={`${item.id}-${JSON.stringify(item.customizations ?? {})}`}
                           className="flex items-center gap-4 p-4 border border-gray-200 dark:border-gray-700 rounded-lg"
                         >
                           <img
@@ -199,9 +279,7 @@ export default function Order() {
                     </div>
                   )}
                 </motion.div>
-              )}
-
-              {currentStep === 2 && (
+              ) : effectiveStep === 2 ? (
                 <motion.div
                   key="step2"
                   initial={{ opacity: 0, x: 20 }}
@@ -211,131 +289,91 @@ export default function Order() {
                   <OrderForm
                     orderType={orderType}
                     setOrderType={setOrderType}
-                    onNext={() => setCurrentStep(3)}
+                    onNext={handleDetailsSubmitted}
                     onBack={() => setCurrentStep(1)}
                   />
                 </motion.div>
-              )}
-
-              {currentStep === 3 && (
+              ) : orderDetails ? (
                 <motion.div
                   key="step3"
                   initial={{ opacity: 0, x: 20 }}
                   animate={{ opacity: 1, x: 0 }}
                   exit={{ opacity: 0, x: -20 }}
-                  className="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6"
                 >
-                  <h2 className="text-2xl font-semibold text-gray-900 dark:text-white mb-6">
-                    Payment Information
-                  </h2>
-
-                  <div className="space-y-6">
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      <div>
-                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                          Card Number
-                        </label>
-                        <input
-                          type="text"
-                          placeholder="1234 5678 9012 3456"
-                          className="w-full px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                          Cardholder Name
-                        </label>
-                        <input
-                          type="text"
-                          placeholder="John Doe"
-                          className="w-full px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500"
-                        />
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-4">
-                      <div>
-                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                          Expiry Date
-                        </label>
-                        <input
-                          type="text"
-                          placeholder="MM/YY"
-                          className="w-full px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                          CVV
-                        </label>
-                        <input
-                          type="text"
-                          placeholder="123"
-                          className="w-full px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500"
-                        />
-                      </div>
-                    </div>
-
-                    <div className="flex gap-4">
-                      <button
-                        onClick={() => setCurrentStep(2)}
-                        className="btn-outline flex-1"
-                      >
-                        Back
-                      </button>
-                      <button className="btn-primary flex-1 flex items-center justify-center gap-2">
-                        <CreditCard className="w-5 h-5" />
-                        Complete Order
-                      </button>
-                    </div>
-                  </div>
+                  <PaymentForm
+                    orderData={{
+                      orderType,
+                      pickupDate: orderDetails.pickupDate,
+                      pickupTime: orderDetails.pickupTime,
+                      specialInstructions: orderDetails.specialInstructions,
+                      deliveryAddress:
+                        orderType === 'delivery'
+                          ? {
+                              address: orderDetails.address || '',
+                              city: orderDetails.city || '',
+                              zipCode: orderDetails.zipCode || '',
+                            }
+                          : undefined,
+                      customerEmail: orderDetails.email,
+                      customerName: `${orderDetails.firstName} ${orderDetails.lastName}`,
+                    }}
+                    total={total}
+                    onSuccess={handleOrderPlaced}
+                    onBack={() => setCurrentStep(2)}
+                  />
                 </motion.div>
-              )}
+              ) : null}
             </AnimatePresence>
           </div>
 
           {/* Order Summary */}
-          <div className="lg:col-span-1">
-            <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6 sticky top-24">
-              <h3 className="text-xl font-semibold text-gray-900 dark:text-white mb-6">
-                Order Summary
-              </h3>
+          {!placedOrderId && (
+            <div className="lg:col-span-1">
+              <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6 sticky top-24">
+                <h3 className="text-xl font-semibold text-gray-900 dark:text-white mb-6">
+                  Order Summary
+                </h3>
 
-              <div className="space-y-3 mb-6">
-                <div className="flex justify-between text-gray-600 dark:text-gray-300">
-                  <span>Subtotal</span>
-                  <span>{formatPrice(subtotal)}</span>
-                </div>
-                <div className="flex justify-between text-gray-600 dark:text-gray-300">
-                  <span>Tax</span>
-                  <span>{formatPrice(tax)}</span>
-                </div>
-                {orderType === 'delivery' && (
+                <div className="space-y-3 mb-6">
                   <div className="flex justify-between text-gray-600 dark:text-gray-300">
-                    <span>Delivery Fee</span>
-                    <span>{formatPrice(deliveryFee)}</span>
+                    <span>Subtotal</span>
+                    <span>{formatPrice(subtotal)}</span>
                   </div>
-                )}
-                <div className="border-t border-gray-200 dark:border-gray-700 pt-3">
-                  <div className="flex justify-between text-lg font-semibold text-gray-900 dark:text-white">
-                    <span>Total</span>
-                    <span>{formatPrice(total)}</span>
+                  <div className="flex justify-between text-gray-600 dark:text-gray-300">
+                    <span>Tax</span>
+                    <span>{formatPrice(tax)}</span>
+                  </div>
+                  {orderType === 'delivery' && (
+                    <div className="flex justify-between text-gray-600 dark:text-gray-300">
+                      <span>Delivery Fee</span>
+                      <span>
+                        {orderDetails?.address
+                          ? formatPrice(deliveryFee)
+                          : 'Calculated at checkout'}
+                      </span>
+                    </div>
+                  )}
+                  <div className="border-t border-gray-200 dark:border-gray-700 pt-3">
+                    <div className="flex justify-between text-lg font-semibold text-gray-900 dark:text-white">
+                      <span>Total</span>
+                      <span>{formatPrice(total)}</span>
+                    </div>
                   </div>
                 </div>
-              </div>
 
-              <div className="space-y-4 text-sm text-gray-600 dark:text-gray-300">
-                <div className="flex items-center gap-2">
-                  <Calendar className="w-4 h-4" />
-                  <span>Ready in 30-45 minutes</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Clock className="w-4 h-4" />
-                  <span>Order by 6 PM for same-day pickup</span>
+                <div className="space-y-4 text-sm text-gray-600 dark:text-gray-300">
+                  <div className="flex items-center gap-2">
+                    <Calendar className="w-4 h-4" />
+                    <span>Ready in 30-45 minutes</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Clock className="w-4 h-4" />
+                    <span>Order by 6 PM for same-day pickup</span>
+                  </div>
                 </div>
               </div>
             </div>
-          </div>
+          )}
         </div>
       </div>
 

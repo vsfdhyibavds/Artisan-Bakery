@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion';
-import { MapPin, Clock, Users, Heart, Send, Upload } from 'lucide-react';
+import { MapPin, Clock, Users, Heart, Send, Upload, CheckCircle2 } from 'lucide-react';
 import { useForm } from 'react-hook-form';
+import { db } from '../lib/supabase';
+import toast from 'react-hot-toast';
 
 interface JobApplication {
   firstName: string;
@@ -86,15 +88,36 @@ const jobOpenings = [
 export default function Careers() {
   const [selectedJob, setSelectedJob] = useState<string | null>(null);
   const [showApplication, setShowApplication] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
   const { register, handleSubmit, formState: { errors }, reset } = useForm<JobApplication>();
 
-  const onSubmit = (data: JobApplication) => {
-    console.log('Job application submitted:', data);
-    // Here you would typically send the application to your backend
-    alert('Thank you for your application! We will review it and get back to you soon.');
-    reset();
-    setShowApplication(false);
-    setSelectedJob(null);
+  const onSubmit = async (data: JobApplication) => {
+    setSubmitting(true);
+    try {
+      const { error } = await db.createContactMessage({
+        message_type: 'careers',
+        name: `${data.firstName} ${data.lastName}`.trim(),
+        email: data.email,
+        phone: data.phone,
+        subject: `Application: ${data.position}`,
+        message: data.coverLetter,
+        extra: {
+          position: data.position,
+          experience: data.experience,
+          resumeFileName: data.resume?.[0]?.name || null
+        }
+      });
+
+      if (error) throw new Error(error.message);
+
+      reset();
+      setSubmitted(true);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Failed to submit application. Please try again.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const selectedJobData = jobOpenings.find(job => job.id === selectedJob);
@@ -343,6 +366,30 @@ export default function Careers() {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="p-6">
+              {submitted ? (
+                <div className="py-10 text-center">
+                  <div className="w-16 h-16 bg-green-100 dark:bg-green-900 rounded-full flex items-center justify-center mx-auto mb-6">
+                    <CheckCircle2 className="w-8 h-8 text-green-600 dark:text-green-400" />
+                  </div>
+                  <h3 className="text-2xl font-semibold text-gray-900 dark:text-white mb-3">
+                    Application Received!
+                  </h3>
+                  <p className="text-gray-600 dark:text-gray-300 mb-8">
+                    Thank you for your application! We will review it and get back to you soon.
+                  </p>
+                  <button
+                    onClick={() => {
+                      setSubmitted(false);
+                      setShowApplication(false);
+                      setSelectedJob(null);
+                    }}
+                    className="btn-primary"
+                  >
+                    Done
+                  </button>
+                </div>
+              ) : (
+              <>
               <div className="flex justify-between items-center mb-6">
                 <h2 className="text-2xl font-display font-bold text-gray-900 dark:text-white">
                   Apply for {selectedJobData.title}
@@ -515,14 +562,27 @@ export default function Careers() {
                   </button>
                   <button
                     type="submit"
+                    disabled={submitting}
                     aria-label="Submit job application"
-                    className="flex-1 bg-primary-600 hover:bg-primary-700 text-white py-3 rounded-lg font-semibold transition-colors flex items-center justify-center gap-2"
+                    aria-busy={submitting}
+                    className="flex-1 bg-primary-600 hover:bg-primary-700 disabled:bg-gray-400 text-white py-3 rounded-lg font-semibold transition-colors flex items-center justify-center gap-2"
                   >
-                    <Send className="w-5 h-5" />
-                    Submit Application
+                    {submitting ? (
+                      <>
+                        <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white"></div>
+                        Sending...
+                      </>
+                    ) : (
+                      <>
+                        <Send className="w-5 h-5" />
+                        Submit Application
+                      </>
+                    )}
                   </button>
                 </div>
               </form>
+              </>
+              )}
             </div>
           </motion.div>
         </motion.div>

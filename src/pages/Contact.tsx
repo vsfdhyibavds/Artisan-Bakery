@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { MapPin, Phone, Mail, Clock, Send, MessageCircle, Calendar } from 'lucide-react';
 import { useForm } from 'react-hook-form';
+import { db } from '../lib/supabase';
 
 interface ContactForm {
   name: string;
@@ -72,10 +73,18 @@ export default function Contact() {
     setSubmitStatus('idle');
 
     try {
-      // Simulate form submission
-      await new Promise(resolve => setTimeout(resolve, 1000));
+      const { error } = await db.createContactMessage({
+        message_type: 'contact',
+        name: data.name,
+        email: data.email,
+        phone: data.phone,
+        subject: `${data.inquiryType}: ${data.subject}`,
+        message: data.message,
+        extra: { inquiryType: data.inquiryType }
+      });
 
-      console.log('Contact form submitted:', data);
+      if (error) throw new Error(error.message);
+
       setSubmitStatus('success');
       setSubmitMessage('Thank you for your message! We will get back to you within 24 hours.');
 

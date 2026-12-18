@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion';
-import { Users, Calendar, Clock, Star, ChefHat, Heart } from 'lucide-react';
+import { Users, Calendar, Clock, Star, ChefHat, Heart, CheckCircle2 } from 'lucide-react';
 import { useForm } from 'react-hook-form';
+import { db } from '../lib/supabase';
+import toast from 'react-hot-toast';
 
 interface CateringInquiry {
   name: string;
@@ -90,13 +92,37 @@ const eventTypes = [
 
 export default function Catering() {
   const [showInquiryForm, setShowInquiryForm] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
   const { register, handleSubmit, formState: { errors }, reset } = useForm<CateringInquiry>();
 
-  const onSubmit = (data: CateringInquiry) => {
-    console.log('Catering inquiry submitted:', data);
-    alert('Thank you for your catering inquiry! We will contact you within 24 hours to discuss your event.');
-    reset();
-    setShowInquiryForm(false);
+  const onSubmit = async (data: CateringInquiry) => {
+    setSubmitting(true);
+    try {
+      const { error } = await db.createContactMessage({
+        message_type: 'catering',
+        name: data.name,
+        email: data.email,
+        phone: data.phone,
+        subject: `Catering quote: ${data.eventType}`,
+        message: data.message,
+        extra: {
+          eventType: data.eventType,
+          eventDate: data.eventDate,
+          guestCount: data.guestCount,
+          budget: data.budget
+        }
+      });
+
+      if (error) throw new Error(error.message);
+
+      reset();
+      setSubmitted(true);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Failed to send inquiry. Please try again.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -324,6 +350,29 @@ export default function Catering() {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="p-6">
+              {submitted ? (
+                <div className="py-10 text-center">
+                  <div className="w-16 h-16 bg-green-100 dark:bg-green-900 rounded-full flex items-center justify-center mx-auto mb-6">
+                    <CheckCircle2 className="w-8 h-8 text-green-600 dark:text-green-400" />
+                  </div>
+                  <h3 className="text-2xl font-semibold text-gray-900 dark:text-white mb-3">
+                    Inquiry Sent!
+                  </h3>
+                  <p className="text-gray-600 dark:text-gray-300 mb-8">
+                    Thank you for your catering inquiry! We will contact you within 24 hours to discuss your event.
+                  </p>
+                  <button
+                    onClick={() => {
+                      setSubmitted(false);
+                      setShowInquiryForm(false);
+                    }}
+                    className="btn-primary"
+                  >
+                    Done
+                  </button>
+                </div>
+              ) : (
+              <>
               <div className="flex justify-between items-center mb-6">
                 <h2 className="text-2xl font-display font-bold text-gray-900 dark:text-white">
                   Catering Inquiry
@@ -509,13 +558,24 @@ export default function Catering() {
                   </button>
                   <button
                     type="submit"
+                    disabled={submitting}
                     aria-label="Submit catering inquiry"
-                    className="flex-1 bg-primary-600 hover:bg-primary-700 text-white py-3 rounded-lg font-semibold transition-colors"
+                    aria-busy={submitting}
+                    className="flex-1 bg-primary-600 hover:bg-primary-700 disabled:bg-gray-400 text-white py-3 rounded-lg font-semibold transition-colors flex items-center justify-center gap-2"
                   >
-                    Submit Inquiry
+                    {submitting ? (
+                      <>
+                        <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white"></div>
+                        Sending...
+                      </>
+                    ) : (
+                      'Submit Inquiry'
+                    )}
                   </button>
                 </div>
               </form>
+              </>
+              )}
             </div>
           </motion.div>
         </motion.div>
